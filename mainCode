@@ -1,0 +1,195 @@
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+from scipy import stats
+from scipy.stats import zscore, shapiro, ttest_ind
+from sklearn.model_selection import train_test_split
+from sklearn.linear_model import LinearRegression
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.preprocessing import LabelEncoder
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score, classification_report
+
+#Loading the data
+data = pd.read_csv("C:/Users/jalad/Downloads/3b01bcb8-0b14-4abf-b6f2-c1bfd384ba69 (4).csv")
+#Replacing the "_" with " "
+data['state'] = data['state'].str.replace('_', ' ').str.title()
+
+#Information about our data
+print(type(data))
+print(data.head())
+print(data.info())
+print(data.describe())
+
+# Convert date
+data['last_update'] = pd.to_datetime(data['last_update'])
+
+# Remove duplicates
+data = data.drop_duplicates()
+
+# Handle missing values (median)
+data['pollutant_min'].fillna(data['pollutant_min'].median(), inplace=True)
+data['pollutant_max'].fillna(data['pollutant_max'].median(), inplace=True)
+data['pollutant_avg'].fillna(data['pollutant_avg'].median(), inplace=True)
+
+# NumPy operations
+arr = data['pollutant_avg'].values
+print("Mean:", np.mean(arr))
+print("Std Dev:", np.std(arr))
+
+# Create category
+data['pollution_category'] = pd.cut(
+    data['pollutant_avg'],
+    bins=[0, 50, 100, 200, 500],
+    labels=['Good', 'Moderate', 'Poor', 'Very Poor']
+)
+
+#Data Visualisation
+# Bar Graph (Top 10 polluted states)
+top_states = data.groupby('state')['pollutant_avg'].mean().sort_values(ascending=False).head(10)
+plt.figure(figsize=(12,4))
+colors = sns.color_palette("crest", len(top_states))   
+top_states.plot(kind='bar', color=colors)
+plt.title("Top 10 Polluted States")
+plt.xlabel("State")
+plt.ylabel("Average Pollution")
+plt.xticks(rotation=45)
+plt.grid(axis='y', linestyle='--', alpha=0.5)
+plt.show()
+
+# Histogram
+sns.histplot(data['pollutant_avg'], kde=True)
+plt.title("Distribution of Pollution")
+plt.grid(alpha=0.5)
+plt.show()
+
+# Boxplot
+sns.boxplot(x=data['pollutant_avg'])
+plt.title("Outliers")
+plt.grid(alpha=0.5)
+plt.show()
+
+# Pie Chart
+plt.figure(figsize=(6,6))
+data['pollution_category'].value_counts().plot(kind='pie', autopct='%1.1f%%')
+plt.title("Pollution Category Distribution")
+plt.show()
+
+# Scatter Plot
+sns.scatterplot(x='pollutant_min',y='pollutant_max',hue='pollutant_id',data=data,alpha=0.7,palette='dark')
+plt.title("Min vs Max Pollution")
+plt.grid(alpha=0.5)
+plt.show()
+
+# Countplot
+plt.figure(figsize=(10,5))
+sns.countplot(x='pollutant_id', data=data,  hue='pollutant_id', palette='Set2', width=0.6)
+plt.xticks(rotation=45)
+plt.title("Pollutant Distribution")
+plt.grid(axis='y', alpha=0.5)
+plt.show()
+
+# Heatmap
+sns.heatmap(data[['pollutant_min','pollutant_max','pollutant_avg']].corr(),annot=True)
+plt.title("Correlation Heatmap")
+plt.show()
+
+# EDA 
+# Grouping
+print(data.groupby('city')['pollutant_avg'].mean().sort_values(ascending=False))
+
+# Correlation
+corr_value = data['pollutant_min'].corr(data['pollutant_avg'])
+if abs(corr_value) > 0.8:
+    strength = "Strong"
+elif abs(corr_value) > 0.5:
+    strength = "Moderate"
+elif abs(corr_value) > 0.3:
+    strength = "Weak"
+else:
+    strength = "Very weak"
+if corr_value > 0:
+    direction = "Positive"
+else:
+    direction = "Negative"
+# Output
+print(f"The strength of correlation is: {corr_value:.2f} ({strength} {direction})")
+
+# Covariance
+print(data.cov(numeric_only=True))
+
+# Z-score
+data['z_score'] = zscore(data['pollutant_avg'])
+
+# Outliers
+outliers = data[(data['z_score'] > 3) | (data['z_score'] < -3)]
+print("Outliers:\n", outliers)
+
+# Statistical Analysis
+# Normality test 
+stat, p = shapiro(data['pollutant_avg'].sample(500))
+print("Shapiro p-value:", p)
+
+# T-test (PM2.5 vs PM10)
+pm25 = data[data['pollutant_id'] == 'PM2.5']['pollutant_avg']
+pm10 = data[data['pollutant_id'] == 'PM10']['pollutant_avg']
+if len(pm25) > 0 and len(pm10) > 0:
+    t_stat, p_val = ttest_ind(pm25, pm10)
+    print("T-test p-value:", p_val)
+else:
+    print("Not enough data for T-test")
+
+# Chi-square test
+contingency = pd.crosstab(data['pollutant_id'], data['city'])
+chi2, p, dof, exp = stats.chi2_contingency(contingency)
+print("Chi-square p-value:", p)
+
+# Machine Learning
+# Encode categorical
+le = LabelEncoder()
+data['pollutant_id_encoded'] = le.fit_transform(data['pollutant_id'])
+
+# REGRESSION
+X = data[['pollutant_min','pollutant_max']]
+y = data['pollutant_avg']
+
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+
+model = LinearRegression()
+model.fit(X_train, y_train)
+
+y_pred = model.predict(X_test)
+
+print("MAE:", mean_absolute_error(y_test, y_pred))
+print("RMSE:", np.sqrt(mean_squared_error(y_test, y_pred)))
+print("R2 Score:", r2_score(y_test, y_pred))
+plt.figure(figsize=(6,6))
+plt.scatter(y_test, y_pred, alpha=0.6, color='steelblue')
+plt.plot([y_test.min(), y_test.max()],[y_test.min(), y_test.max()],color='darkred', linewidth=2)
+plt.xlabel("Actual Values")
+plt.ylabel("Predicted Values")
+plt.title("Actual vs Predicted (Regression)")
+plt.grid(alpha=0.5)
+plt.tight_layout()
+plt.show()
+
+#Regression analysis graph
+plt.figure(figsize=(8,5))
+sns.scatterplot(x='pollutant_min',y='pollutant_avg',hue='pollutant_avg',palette='magma',data=data,alpha=0.7)
+sns.regplot(x='pollutant_min',y='pollutant_avg',data=data,scatter=False,line_kws={'color':'darkred', 'linewidth':2.5})
+plt.title("Regression with Intensity-Based Coloring")
+plt.grid(alpha=0.5)
+plt.show()
+
+# CLASSIFICATION 
+X = data[['pollutant_min','pollutant_max']]
+y = data['pollution_category']
+
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+
+clf = RandomForestClassifier()
+clf.fit(X_train, y_train)
+
+y_pred = clf.predict(X_test)
+
+print(classification_report(y_test, y_pred))
