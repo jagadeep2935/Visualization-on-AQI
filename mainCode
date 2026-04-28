@@ -6,9 +6,8 @@ from scipy import stats
 from scipy.stats import zscore, shapiro, ttest_ind
 from sklearn.model_selection import train_test_split
 from sklearn.linear_model import LinearRegression
-from sklearn.ensemble import RandomForestClassifier
 from sklearn.preprocessing import LabelEncoder
-from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score, classification_report
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
 #Loading the data
 data = pd.read_csv("C:/Users/jalad/Downloads/3b01bcb8-0b14-4abf-b6f2-c1bfd384ba69 (4).csv")
@@ -180,16 +179,3 @@ sns.regplot(x='pollutant_min',y='pollutant_avg',data=data,scatter=False,line_kws
 plt.title("Regression with Intensity-Based Coloring")
 plt.grid(alpha=0.5)
 plt.show()
-
-# CLASSIFICATION 
-X = data[['pollutant_min','pollutant_max']]
-y = data['pollution_category']
-
-X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
-
-clf = RandomForestClassifier()
-clf.fit(X_train, y_train)
-
-y_pred = clf.predict(X_test)
-
-print(classification_report(y_test, y_pred))
